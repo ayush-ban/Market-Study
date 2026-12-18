@@ -25,7 +25,7 @@ logs/
 
 # ---- Study outputs (confidential; these live in SharePoint) ----
 studies/
-output/
+
 
 # ---- n8n local data (holds stored credentials) ----
 .n8n/
