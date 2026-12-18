@@ -1,0 +1,43 @@
+# ---- Secrets: never push API keys ----
+.env
+.env.*
+!.env.example
+*.key
+credentials*.json
+token*.json
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# ---- Pipeline working data (large, re-creatable) ----
+cache/
+data/raw/
+data/pages/
+logs/
+*.log
+
+# ---- Study outputs (confidential; these live in SharePoint) ----
+studies/
+output/
+
+# ---- n8n local data (holds stored credentials) ----
+.n8n/
+n8n_data/
+
+# ---- Office temporary files ----
+~$*
+*.tmp
+
+# ---- Editors and OS ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
