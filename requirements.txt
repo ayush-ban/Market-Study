@@ -1,3 +1,6 @@
 # Pinned versions. Add new packages here as each part is built.
 pydantic==2.14.4
 pytest==9.2.0
+pyyaml==6.0.3
+google-genai==3.12.0
+python-dotenv==1.2.4

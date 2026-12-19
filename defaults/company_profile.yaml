@@ -1,0 +1,99 @@
+# Company profile (framework v2.1)
+# Filled once, used by all studies (Step 0.7, Steps 7, 9, 10, 11).
+# CONFIDENTIAL: margins and certification timing. This file is in a private repo;
+# do not send its contents to free-tier AI services. Steps that use it run in Python.
+# status: set | partly_set | pending
+
+name: Rapidise
+tagline: Quality Delivered
+website: rapidise.co
+home_country: India
+
+plants:
+  - country: India
+    location: Manesar, Haryana
+
+offices:
+  - role: corporate
+    country: United States
+    location: Milpitas, California
+  - role: sales
+    country: Japan
+    location: Tokyo
+
+roles: [ODM, EMS]
+
+capabilities:
+  odm: >-
+    End-to-end design: embedded hardware (incl. analog/RF, high-speed boards,
+    image/audio/antenna tuning); embedded software (Linux, RTOS, AOSP, BSP/drivers,
+    multimedia codecs, FOTA); mechanical/ID design; AI (computer vision, edge AI, ADAS/DMS).
+  ems: >-
+    PCB assembly (SMD, DIP, TH), box build, fine-pitch (0201, 30 µm accuracy,
+    119 PPM rejection), mould and enclosure manufacturing, prototyping, packaging.
+  camera_specific: >-
+    ISO Class 6 clean room for camera modules; dark room for camera lens calibration;
+    image tuning.
+  test_labs: >-
+    EMI/EMC (semi-anechoic chamber), RF tuning, IP rating (dust, water spray, salt
+    spray, thermal shock, vibration), HAST, ESD.
+  value_added: >-
+    BOM cost and lead-time optimisation, EOL/NRND management, dedicated China sourcing
+    and PDI team, DFM/DFA/DFT, ICT/FCT/EOL test-setup development, customs clearance
+    and DDP logistics, dedicated project and delivery managers.
+
+capacity:
+  constraint: false
+  note: Capacity is not a constraint (company, 23 Nov 2026); 20 SMT and 22 assembly lines; ISO Class 8 clean rooms (SMT).
+
+certifications:
+  company:
+    - ISO 9001
+    - EN ISO 14001
+    - ISO 45001
+    - OHSAS 18001
+    - ISO 27001
+    - IATF 16949        # automotive
+    - EN ISO 13485      # medical
+    - AS9100            # aerospace
+    - ANSI/ESD S20.20
+  # Rule 11: claims only as granted; otherwise "in progress, expected by ..."
+  product_approvals:
+    - name: BIS
+      covers: IP cameras (PoE bullet/turret/dome, Wi-Fi bullet/dome, PTZ)
+      status: in_progress
+      expected_by: "2027-04"
+    - name: STQC
+      covers: IP cameras (PoE bullet/turret/dome, Wi-Fi bullet/dome, PTZ)
+      status: in_progress
+      expected_by: "2027-04"
+  support_offered: [CE, FCC, PTCRB, STQC, BIS, JATE, TELEC, Wi-Fi Alliance, RoHS, SAR, IMDS, PSE Li-ion]
+  customer_audits: [Airtel-audited supplier]
+
+industries_served:
+  status: partly_set
+  names: [automotive, medical, aerospace, telecom, security/IP cameras]
+  customers: []          # pending
+
+margins:
+  status: set
+  odm_pct_on_full_cost: 13
+  ems_pct_on_conversion: 8
+  note: Agreed estimates (company, 23 Nov 2026). EMS model (consigned vs turnkey) to confirm.
+
+deck_pages:
+  status: partly_set
+  available:
+    - Service offerings (ODM, EMS, digital, AI)
+    - Service differentiators
+    - ESDM capabilities and services
+    - Manufacturing services and capabilities (with factory photos)
+    - Certification logos
+  needed:
+    - Industries and customers
+    - India/USA/Japan footprint
+
+source: >-
+  Company slides shared 23 Nov 2026 (5 screenshots) and company notes: Airtel-audited;
+  BIS + STQC for all IP camera types in progress (expected within 4–5 months); margins
+  are agreed estimates; capacity not a constraint; plant in Manesar.

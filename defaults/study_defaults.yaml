@@ -1,0 +1,78 @@
+# Study defaults (framework v2.1)
+# Applied to every study unless changed at the Step 0 gate.
+# Edit values here; the pipeline reads this file when a study starts and
+# copies the values into that study, so later edits never change a past study.
+
+framework_version: "2.1"
+
+# ---- 0.6 The time ---------------------------------------------------------
+time:
+  base_year: last_full_year        # last full calendar or fiscal year at study start
+  forecast_years: 5                # every year from base year + 1 to base year + 5
+
+# ---- 0.4 / 0.9 Countries --------------------------------------------------
+# Currency and year type per country. A country not listed here must be given
+# its currency when the study is started (--currency), and is flagged for the gate.
+# fiscal_start_month: leave out for calendar year; 4 = April–March.
+countries:
+  India:
+    currency: INR
+    fiscal_start_month: 4
+    aliases: [IN, Bharat]
+  United States:
+    currency: USD
+    aliases: [USA, US, United States of America, America]
+  Japan:
+    currency: JPY
+    aliases: [JP]
+
+# ---- 0.9 Fixed names and units --------------------------------------------
+currency:
+  local_first: true                # local currency first
+  usd_alongside: true              # US$ shown alongside (US$ only for the USA)
+  exchange_rate_date: step0_approval   # the date Step 0 is approved
+
+unit_of_count: One product unit (a multi-camera kit counts as one)
+cases: [low, expected, best]
+number_order: units_first          # units first, then value
+
+price_basis:
+  level: shelf                     # end-buyer price
+  excludes_tax_and_install: true   # excluding sales tax/GST and installation
+  note: Other price levels are converted to shelf once, by Python
+
+# ---- QA ------------------------------------------------------------------
+qa:
+  gap_threshold_pct: 30            # rule 3: two methods may differ by at most this
+  company_totals_vs_market_pct: 10 # rule 8
+  source_age_months:               # rule 2
+    prices: 6
+    reports: 36
+    company_data: 36
+  retries_per_step: 2              # then it comes to you
+
+blocked_sources:                   # social media and forums, never used
+  - reddit.com
+  - quora.com
+  - facebook.com
+  - x.com
+  - twitter.com
+  - tiktok.com
+  - youtube.com
+  - instagram.com
+
+# ---- Running -------------------------------------------------------------
+steps_in_parallel: 2
+top_accounts: 10                   # Step 10; adjustable at the Step 9 gate
+
+margins:                           # Step 7 factory price (company estimates, Nov 2026)
+  odm_pct_on_full_cost: 13
+  ems_pct_on_conversion: 8
+
+research:
+  stages: [plan, search, read, think, check, write, review]
+  search_fallback: [ddgs, tavily, exa, linkup]
+  search_last_resort: gemini_grounding        # optional
+  page_fallback: [crawl4ai, crawl4ai_browser, jina_reader, tavily_extract, exa_contents, pdf, wayback]
+  judgement_checks: gemini_reviewer           # separate call from extraction
+  deep_research: claude                       # done by you in the Claude app
