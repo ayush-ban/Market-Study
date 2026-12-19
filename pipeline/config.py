@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal, Optional
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 ROOT = Path(__file__).resolve().parent.parent          # the Market-Study folder
 DEFAULTS_DIR = ROOT / "defaults"
@@ -73,6 +73,35 @@ class ResearchDefaults(_Strict):
     deep_research: str
 
 
+class ModelLimits(_Strict):
+    rpm: int = Field(gt=0)
+    tpm: int = Field(gt=0)
+    rpd: int = Field(gt=0)
+
+
+class ModelRoles(_Strict):
+    extract: list[str] = Field(min_length=1)
+    review: list[str] = Field(min_length=1)
+    plan: list[str] = Field(min_length=1)
+    write: list[str] = Field(min_length=1)
+    sort: list[str] = Field(min_length=1)
+
+
+class ModelSettings(_Strict):
+    roles: ModelRoles
+    limits: dict[str, ModelLimits]
+
+    @model_validator(mode="after")
+    def _check(self):
+        used = {m for chain in self.roles.model_dump().values() for m in chain}
+        missing = used - set(self.limits)
+        if missing:
+            raise ValueError(f"models without limits: {sorted(missing)}")
+        if set(self.roles.review) & set(self.roles.extract):
+            raise ValueError("the reviewer must not use the extraction models")
+        return self
+
+
 class StudyDefaults(_Strict):
     framework_version: str
     time: TimeDefaults
@@ -88,6 +117,7 @@ class StudyDefaults(_Strict):
     top_accounts: int = Field(ge=1)
     margins: Margins
     research: ResearchDefaults
+    models: ModelSettings
 
     def find_country(self, name: str) -> Optional[str]:
         """'USA', 'us', 'United States' → 'United States'. None if unknown."""

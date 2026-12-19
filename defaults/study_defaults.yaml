@@ -72,7 +72,25 @@ margins:                           # Step 7 factory price (company estimates, No
 research:
   stages: [plan, search, read, think, check, write, review]
   search_fallback: [ddgs, tavily, exa, linkup]
-  search_last_resort: gemini_grounding        # optional
   page_fallback: [crawl4ai, crawl4ai_browser, jina_reader, tavily_extract, exa_contents, pdf, wayback]
   judgement_checks: gemini_reviewer           # separate call from extraction
   deep_research: claude                       # done by you in the Claude app
+
+# ---- Gemini models (free tier, limits read from AI Studio, 20 Dec 2026) ----
+# Each job tries its models in order; when one is used up for the day the next
+# takes over. Change names and limits here when Google changes them or when
+# billing is linked. Daily limits reset at midnight Pacific time.
+models:
+  roles:
+    extract: [gemini-3.5-flash-lite, gemini-3.1-flash-lite]          # Think: numbers + exact sentences
+    review: [gemini-3.8-flash, gemini-3.6-flash]                      # Check + Review; never the extractor
+    plan: [gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite] # split a sub-step into questions
+    write: [gemini-3.8-flash, gemini-3.6-flash, gemini-3.5-flash-lite] # step summaries
+    sort: [gemma-4-31b-it, gemma-4-26b-a4b-it]                        # short inputs only (16K tokens/min)
+  limits:                          # per model: requests/min, tokens/min, requests/day
+    gemini-3.5-flash-lite: {rpm: 15, tpm: 250000, rpd: 500}
+    gemini-3.1-flash-lite: {rpm: 15, tpm: 250000, rpd: 500}
+    gemini-3.8-flash:      {rpm: 5,  tpm: 250000, rpd: 20}
+    gemini-3.6-flash:      {rpm: 5,  tpm: 250000, rpd: 20}
+    gemma-4-31b-it:        {rpm: 30, tpm: 16000,  rpd: 14400}
+    gemma-4-26b-a4b-it:    {rpm: 30, tpm: 16000,  rpd: 14400}
