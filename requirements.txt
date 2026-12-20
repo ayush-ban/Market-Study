@@ -5,3 +5,4 @@ pyyaml==6.0.3
 google-genai==3.12.0
 python-dotenv==1.2.4
 tzdata==2026.6
+ddgs==9.16.1

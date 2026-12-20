@@ -31,6 +31,7 @@ class TimeDefaults(_Strict):
 class CountryDefaults(_Strict):
     currency: str = Field(pattern=r"^[A-Z]{3}$")
     fiscal_start_month: Optional[int] = Field(default=None, ge=2, le=12)
+    search_region: str = "wt-wt"          # wt-wt = no particular region
     aliases: list[str] = []
 
 
@@ -67,6 +68,8 @@ class Margins(_Strict):
 class ResearchDefaults(_Strict):
     stages: list[str]
     search_fallback: list[str]
+    search_results_per_query: int = Field(default=10, ge=1, le=50)
+    search_pause_seconds: float = Field(default=2, ge=0)
     search_last_resort: Optional[str] = None
     page_fallback: list[str]
     judgement_checks: str

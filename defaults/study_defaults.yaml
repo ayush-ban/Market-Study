@@ -11,19 +11,22 @@ time:
   forecast_years: 5                # every year from base year + 1 to base year + 5
 
 # ---- 0.4 / 0.9 Countries --------------------------------------------------
-# Currency and year type per country. A country not listed here must be given
+# Currency, year type and search region per country. A country not listed here must be given
 # its currency when the study is started (--currency), and is flagged for the gate.
 # fiscal_start_month: leave out for calendar year; 4 = April–March.
 countries:
   India:
     currency: INR
     fiscal_start_month: 4
+    search_region: in-en           # region code for search engines
     aliases: [IN, Bharat]
   United States:
     currency: USD
+    search_region: us-en
     aliases: [USA, US, United States of America, America]
   Japan:
     currency: JPY
+    search_region: jp-jp
     aliases: [JP]
 
 # ---- 0.9 Fixed names and units --------------------------------------------
@@ -72,6 +75,8 @@ margins:                           # Step 7 factory price (company estimates, No
 research:
   stages: [plan, search, read, think, check, write, review]
   search_fallback: [ddgs, tavily, exa, linkup]
+  search_results_per_query: 10
+  search_pause_seconds: 2                     # polite gap between searches
   page_fallback: [crawl4ai, crawl4ai_browser, jina_reader, tavily_extract, exa_contents, pdf, wayback]
   judgement_checks: gemini_reviewer           # separate call from extraction
   deep_research: claude                       # done by you in the Claude app
