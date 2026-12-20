@@ -23,6 +23,7 @@ class FilledBy(StrEnum):
     DEFAULTS = "study_defaults"
     COMPANY = "company_profile"
     RESEARCH = "research"
+    PIPELINE = "pipeline"        # written by the pipeline from the rest (0.12)
     PENDING = "pending"          # not filled yet
 
 
@@ -64,6 +65,29 @@ class CountrySetting(_Strict):
     def year_type(self) -> str:
         return "fiscal" if self.fiscal_start_month else "calendar"
 
+    def period(self, year: int) -> str:
+        """How a year is written in every output: '2025', or 'FY2025-26' for a fiscal year
+        (stored as the year it ends in)."""
+        return f"FY{year - 1}-{str(year)[-2:]}" if self.fiscal_start_month else str(year)
+
+    @property
+    def months(self) -> str:
+        """e.g. 'April 2025–March 2026' for India's base year, '2025' for a calendar year."""
+        if not self.fiscal_start_month:
+            return str(self.base_year)
+        names = ["January", "February", "March", "April", "May", "June", "July", "August",
+                 "September", "October", "November", "December"]
+        start = names[self.fiscal_start_month - 1]
+        end = names[self.fiscal_start_month - 2]
+        return f"{start} {self.base_year - 1}–{end} {self.base_year}"
+
+    @property
+    def time_line(self) -> str:
+        """Base and forecast years in words, the same everywhere."""
+        f = self.forecast_years
+        base = f"base {self.base_period} ({self.months})" if self.fiscal_start_month else f"base {self.base_period}"
+        return f"{base}, forecast {self.period(f[0])} to {self.period(f[-1])}"
+
 
 class Segment(_Strict):                  # 0.5
     name: str
@@ -101,6 +125,14 @@ class NameSpelling(_Strict):             # 0.9
     variants: list[str] = []             # other spellings seen, mapped to the standard
 
 
+class StepSummary(_Strict):              # 0.12
+    headline: str                        # one sentence: what this study is
+    what_we_study: str                   # a short paragraph in plain words
+    key_points: list[str]                # the definition in a few lines
+    watch_points: list[str] = []         # weak spots a reader should know
+    for_you_to_decide: list[str] = []    # what the gate must confirm
+
+
 class Evidence(_Strict):
     """One drafted point and what supports it (rule 6)."""
     sub_step: str
@@ -118,8 +150,10 @@ class StudyDefinition(_Strict):
     study_id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
     framework_version: str
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    status: Literal["draft", "approved"] = "draft"
+    status: Literal["draft", "approved", "rejected"] = "draft"
     approved_at: Optional[datetime] = None
+    decided_at: Optional[datetime] = None      # when you approved or rejected
+    gate_notes: str = ""                       # your notes at the gate
     exchange_rate_date: Optional[date] = None      # set when Step 0 is approved
 
     # 0.1
@@ -149,6 +183,7 @@ class StudyDefinition(_Strict):
     # every drafted point with its sources; points without a verified quote
     # must be confirmed by you at the gate
     evidence: list[Evidence] = []
+    step_summary: Optional[StepSummary] = None   # 0.12
 
     filled_by: dict[str, FilledBy] = Field(
         default_factory=lambda: {k: FilledBy.PENDING for k in SUB_STEPS}

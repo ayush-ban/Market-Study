@@ -121,3 +121,10 @@ def test_command_reports_bad_country(tmp_path, capsys):
     code = main(["--product", "IP camera", "--countries", "Atlantis"], studies_dir=tmp_path, today=TODAY)
     assert code == 2
     assert "give its currency" in capsys.readouterr().err
+
+
+def test_years_are_written_the_same_way_everywhere():
+    india = build_definition("IP camera", ["India"], {}, TODAY).countries[0]
+    assert india.time_line == "base FY2025-26 (April 2025–March 2026), forecast FY2026-27 to FY2030-31"
+    us = build_definition("Dashcam", ["USA"], {}, TODAY).countries[0]
+    assert us.time_line == "base 2025, forecast 2026 to 2030"

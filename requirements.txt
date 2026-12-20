@@ -9,3 +9,4 @@ ddgs==9.16.1
 crawl4ai==0.9.6
 httpx==0.29.0
 pymupdf==2.3
+python-docx==1.2.0

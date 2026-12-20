@@ -362,3 +362,15 @@ def test_tier_prices_are_not_counted_as_market_figures(study):
     d = runner(study, FakeGemini(reviewer_issues=False)).run()
     review = json.loads((study / "step0" / "review.json").read_text(encoding="utf-8"))
     assert not any("market figures" in i["problem"] for i in review["issues"])
+
+
+def test_thin_spots(study):
+    from pipeline.stages.step0_research import thin_spots
+    d = runner(study).run()
+    spots = "\n".join(thin_spots(d))
+    assert "0.2: only 1 product type found" in spots
+    assert "0.8: only 1 buyer filter found" in spots
+    assert "every point comes from one website (blog.example.com)" in spots
+    assert "regions are broad zones only" not in spots          # Maharashtra is a state
+    text = (study / "step0" / "summary.md").read_text(encoding="utf-8")
+    assert "## Thin spots" in text

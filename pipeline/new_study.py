@@ -145,7 +145,7 @@ def main(argv: list[str] | None = None, studies_dir: Path = STUDIES_DIR,
     print(f"Folder: {folder}")
     for c in d.countries:
         usd = " (+ US$)" if c.usd_alongside else ""
-        print(f"  {c.name}: {c.currency}{usd}, base {c.base_period}, forecast {c.forecast_years[0]}–{c.forecast_years[-1]}")
+        print(f"  {c.name}: {c.currency}{usd}, {c.time_line}")
     print("Filled:", ", ".join(f"{k} {SUB_STEPS[k]}" for k, v in d.filled_by.items() if v != FilledBy.PENDING))
     print("Open (research next):", ", ".join(d.open_sub_steps()))
     return 0

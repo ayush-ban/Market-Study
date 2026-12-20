@@ -284,12 +284,16 @@ class Step0Research:
     system_template: str = field(default_factory=lambda:
         (PROMPTS_DIR / "step0_think.md").read_text(encoding="utf-8"))
 
+    owner_notes: str = ""                              # your notes from a "revise" at the gate
+
     def __post_init__(self):
         self.step_dir = self.study_dir / "step0"
         self.drafts_dir = self.step_dir / "drafts"
         self.drafts_dir.mkdir(parents=True, exist_ok=True)
         self.definition = StudyDefinition.model_validate_json(
             (self.step_dir / "definition.json").read_text(encoding="utf-8"))
+        if self.definition.status != "draft":
+            raise ValueError(f"Step 0 is already {self.definition.status}; it can no longer be researched")
         self.countries = [c.name for c in self.definition.countries]
         self.fill = {"product": self.definition.product_name, "countries": ", ".join(self.countries)}
         self.system = self.system_template.format(**self.fill)
@@ -311,7 +315,9 @@ class Step0Research:
         for p in pages:
             text = cut_text((self.study_dir / p["text_file"]).read_text(encoding="utf-8"))
             listing.append(f"[Page {p['n']}] {p['url']}\nTitle: {p.get('title', '')}\n---\n{text}\n")
-        return (context + fix +
+        notes = (f"Notes from the study owner (follow these): {self.owner_notes}\n\n"
+                 if self.owner_notes else "")
+        return (context + notes + fix +
                 f"Task ({sub} {task['title']}): {task['task'].format(country=self.countries[0], **self.fill)}\n\n"
                 "Pages:\n\n" + "\n".join(listing))
 
@@ -597,6 +603,40 @@ class Step0Research:
         return d
 
 
+# ------------------------------------------------------------ thin spots
+def thin_spots(d: StudyDefinition) -> list[str]:
+    """
+    Weak spots Python can see for itself, for the step summary and the gate:
+    zones instead of states, sub-steps with very few items, sub-steps resting on
+    a single website, points without a checked source, no official source at all.
+    """
+    from pipeline.research.search import host_of
+    out = []
+    for c in d.countries:
+        if not c.regions:
+            out.append(f"0.4 {c.name}: no regions found")
+        elif all("(" in r for r in c.regions):
+            out.append(f"0.4 {c.name}: regions are broad zones only; no source gave demand by state")
+    few = {"0.2": (d.product_types, 3, "product type"), "0.5": (d.segments, 3, "segment"),
+           "0.8": (d.buyers_in_scope + d.buyers_out_of_scope, 2, "buyer filter"),
+           "0.10": (d.out_of_scope, 2, "out-of-scope item")}
+    for sub, (items, need, what) in few.items():
+        if d.filled_by.get(sub) == FilledBy.RESEARCH and len(items) < need:
+            out.append(f"{sub}: only {len(items)} {what}{'' if len(items) == 1 else 's'} found")
+    for sub in SCHEMAS:
+        urls = {host_of(e.url) for e in d.evidence if e.sub_step == sub and e.verified and e.url}
+        n_items = len({e.item for e in d.evidence if e.sub_step == sub and e.verified})
+        if len(urls) == 1 and n_items > 1:
+            out.append(f"{sub} {SUB_STEPS[sub]}: every point comes from one website ({urls.pop()})")
+    for e in d.to_confirm():
+        if e.note != "set by you at the gate":
+            out.append(f"{e.sub_step}: '{e.item}' has no checked source ({e.note})")
+    researched = [e for e in d.evidence if e.verified]
+    if researched and not any(e.official for e in researched):
+        out.append("No official (government or standards body) source supports any Step 0 point")
+    return out
+
+
 # --------------------------------------------------------------- summary
 def summary(d: StudyDefinition, issues: list[Issue], retries: dict[str, int], stopped: Optional[str]) -> str:
     L = [f"# Step 0 – Define the question: draft for {d.product_name} "
@@ -629,8 +669,7 @@ def summary(d: StudyDefinition, issues: list[Issue], retries: dict[str, int], st
             L += [f"- {c.name}: market = products **{c.in_place_means}** in the country (study default)"
                   for c in d.countries]
         elif sub == "0.6":
-            L += [f"- {c.name}: base {c.base_period} ({c.year_type}), forecast "
-                  f"{c.forecast_years[0]}–{c.forecast_years[-1]}" for c in d.countries]
+            L += [f"- {c.name}: {c.time_line}" for c in d.countries]
         elif sub == "0.7":
             co = d.company
             L.append(f"- {co.name}: {', '.join(co.roles)}; home {co.home_country}; plants "
@@ -652,6 +691,11 @@ def summary(d: StudyDefinition, issues: list[Issue], retries: dict[str, int], st
                      "they come to you:**")
         L += [f"- **{i.severity}** · {i.sub_step} · {i.found_by}: {i.problem}" for i in issues]
     L.append("")
+    thin = thin_spots(d)
+    if thin:
+        L.append("## Thin spots")
+        L += [f"- {t}" for t in thin]
+        L.append("")
     todo = d.to_confirm()
     L += ["## To confirm at the gate",
           f"- {len({(e.sub_step, e.item) for e in todo})} points without a checked source (⚠ above)"]
