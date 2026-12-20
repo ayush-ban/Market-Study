@@ -101,6 +101,28 @@ class Usage:
         return nxt.astimezone()
 
 
+# ------------------------------------------------------------ answer shape
+def flat_schema(model: type[BaseModel]) -> dict:
+    """
+    The JSON shape of a Pydantic model with every $ref written out in place,
+    so nested parts (e.g. a source inside an item inside a list) are sent as
+    one plain shape.
+    """
+    schema = model.model_json_schema()
+    defs = schema.pop("$defs", {})
+
+    def walk(node):
+        if isinstance(node, dict):
+            if "$ref" in node:
+                name = node["$ref"].split("/")[-1]
+                return walk({k: v for k, v in defs[name].items()})
+            return {k: walk(v) for k, v in node.items() if not (k == "title" and isinstance(v, str))}
+        if isinstance(node, list):
+            return [walk(x) for x in node]
+        return node
+    return walk(schema)
+
+
 # ----------------------------------------------------------------- caller
 class Gemini:
     def __init__(self, settings: StudyDefaults, client: Any,
@@ -146,7 +168,7 @@ class Gemini:
             system_instruction=system,
             temperature=temperature,
             response_mime_type="application/json" if schema else None,
-            response_json_schema=schema.model_json_schema() if schema else None,
+            response_json_schema=flat_schema(schema) if schema else None,
         )
 
         tried = []

@@ -71,7 +71,7 @@ class Segment(_Strict):                  # 0.5
 
 
 class ProductType(_Strict):              # 0.2
-    segment: str
+    segments: list[str] = Field(min_length=1)   # every segment that buys it
     name: str
     sub_types: list[str] = []
 
@@ -93,6 +93,24 @@ class Tier(_Strict):                     # 0.3
 class MarketLevel(_Strict):              # 0.11
     level: int = Field(ge=0, le=3)
     description: str
+
+
+class NameSpelling(_Strict):             # 0.9
+    kind: Literal["product", "brand"]
+    standard: str                        # the one spelling used everywhere in the study
+    variants: list[str] = []             # other spellings seen, mapped to the standard
+
+
+class Evidence(_Strict):
+    """One drafted point and what supports it (rule 6)."""
+    sub_step: str
+    item: str                            # the point, in short
+    url: Optional[str] = None
+    quote: Optional[str] = None
+    page_file: Optional[str] = None
+    official: bool = False
+    verified: bool = False               # True only when Python found the quote on the saved page
+    note: str = ""                       # e.g. "no source: convention, confirm at the gate"
 
 
 # ------------------------------------------------------------ definition
@@ -122,10 +140,15 @@ class StudyDefinition(_Strict):
     # 0.9
     unit_of_count: str
     cases: list[str]
+    name_spellings: list[NameSpelling] = []
     # 0.7 and the settings in force, copied in so the study never changes
     # when the settings files are edited later
     company: CompanyProfile
     defaults: StudyDefaults
+
+    # every drafted point with its sources; points without a verified quote
+    # must be confirmed by you at the gate
+    evidence: list[Evidence] = []
 
     filled_by: dict[str, FilledBy] = Field(
         default_factory=lambda: {k: FilledBy.PENDING for k in SUB_STEPS}
@@ -145,6 +168,10 @@ class StudyDefinition(_Strict):
             if not self.exchange_rate_date or not self.approved_at:
                 raise ValueError("an approved study needs approved_at and exchange_rate_date")
         return self
+
+    def to_confirm(self) -> list[Evidence]:
+        """Drafted points with no verified source."""
+        return [e for e in self.evidence if not e.verified]
 
     def open_sub_steps(self) -> list[str]:
         """Sub-steps not filled yet (0.12, the summary, is written last)."""

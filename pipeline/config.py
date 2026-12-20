@@ -69,7 +69,8 @@ class ResearchDefaults(_Strict):
     stages: list[str]
     search_fallback: list[str]
     search_results_per_query: int = Field(default=10, ge=1, le=50)
-    search_pause_seconds: float = Field(default=2, ge=0)
+    search_pause_seconds: float = Field(default=5, ge=0)
+    ddgs_engines: list[str] = ["auto"]
     search_last_resort: Optional[str] = None
     page_fallback: list[str]
     judgement_checks: str
@@ -110,11 +111,13 @@ class StudyDefaults(_Strict):
     time: TimeDefaults
     countries: dict[str, CountryDefaults]
     currency: CurrencyDefaults
+    in_place_means: Literal["sold", "made", "used"] = "sold"
     unit_of_count: str
     cases: list[Literal["low", "expected", "best"]]
     number_order: Literal["units_first"]
     price_basis: PriceBasis
     qa: QADefaults
+    trusted_sources: dict[str, list[str]] = {}
     blocked_sources: list[str]
     steps_in_parallel: int = Field(ge=1, le=12)
     top_accounts: int = Field(ge=1)

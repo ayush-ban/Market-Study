@@ -22,7 +22,7 @@ and duplicates are removed before anything is returned.
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -37,6 +37,8 @@ from pipeline.config import StudyDefaults, load_defaults
 Provider = Callable[[str, str, int], list[dict]]
 
 RETRY_WAITS = [10, 30]                  # seconds, when a search tool limits us
+REUSE_DAYS = 7                          # a successful search this recent is reused, not repeated
+AD_HOSTS = ("doubleclick.net", "googleadservices.com", "googlesyndication.com", "adservice.google.com")
 EMPTY_RETRY_WAIT = 5                    # seconds, before asking again after an empty answer
 TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
                    "gclid", "fbclid", "ref", "ref_", "srsltid"}
@@ -69,6 +71,8 @@ class SearchOutcome(BaseModel):
     provider_used: Optional[str] = None
     tried: list[str] = []
     removed_blocked: int = 0
+    removed_ads: int = 0
+    reused: bool = False
 
 
 # ------------------------------------------------------------ url helpers
@@ -82,6 +86,19 @@ def is_blocked(url: str, blocked: list[str]) -> bool:
     return any(host == d or host.endswith("." + d) for d in blocked)
 
 
+def is_ad(url: str) -> bool:
+    """Paid adverts that search engines mix into results."""
+    parts = urlsplit(url)
+    host = host_of(url)
+    if any(host == h or host.endswith("." + h) for h in AD_HOSTS):
+        return True
+    if host.endswith("bing.com") and parts.path.startswith("/aclick"):
+        return True
+    if host.endswith("duckduckgo.com") and parts.path.startswith("/y.js"):
+        return True
+    return False
+
+
 def clean_url(url: str) -> Optional[str]:
     """Drop tracking parameters and #fragments; refuse anything not http(s)."""
     parts = urlsplit(url.strip())
@@ -93,23 +110,37 @@ def clean_url(url: str) -> Optional[str]:
 
 
 # -------------------------------------------------------------- providers
-def ddgs_provider(query: str, region: str, max_results: int) -> list[dict]:
-    from ddgs import DDGS
-    from ddgs.exceptions import DDGSException, RatelimitException, TimeoutException
+def make_ddgs_provider(engines: list[str], pause: float = 5,
+                       sleep: Callable[[float], None] = time.sleep) -> Provider:
+    """
+    ddgs, trying each group of engines in turn when one comes back empty
+    (a free search engine that is throttling us often answers with nothing).
+    """
+    def provider(query: str, region: str, max_results: int) -> list[dict]:
+        from ddgs import DDGS
+        from ddgs.exceptions import DDGSException, RatelimitException, TimeoutException
 
-    try:
-        rows = DDGS(timeout=10).text(query, region=region, safesearch="moderate",
-                                     max_results=max_results, backend="auto")
-    except (RatelimitException, TimeoutException) as e:
-        raise SearchBlocked(str(e)) from e
-    except DDGSException as e:
-        if "no results" in str(e).lower():
-            return []
-        raise SearchBlocked(str(e)) from e
-    return [{"url": r.get("href", ""), "title": r.get("title", ""), "snippet": r.get("body", "")} for r in rows]
-
-
-PROVIDERS: dict[str, Provider] = {"ddgs": ddgs_provider}
+        blocked = None
+        for i, engine in enumerate(engines):
+            if i:
+                sleep(pause)
+            try:
+                rows = DDGS(timeout=10).text(query, region=region, safesearch="moderate",
+                                             max_results=max_results, backend=engine)
+            except (RatelimitException, TimeoutException) as e:
+                blocked = e
+                continue
+            except DDGSException as e:
+                if "no results" not in str(e).lower():
+                    blocked = e
+                continue
+            if rows:
+                return [{"url": r.get("href", ""), "title": r.get("title", ""),
+                         "snippet": r.get("body", "")} for r in rows]
+        if blocked:
+            raise SearchBlocked(str(blocked))
+        return []
+    return provider
 
 
 # --------------------------------------------------------------- searcher
@@ -117,10 +148,15 @@ class Searcher:
     def __init__(self, settings: StudyDefaults,
                  providers: Optional[dict[str, Provider]] = None,
                  sleep: Callable[[float], None] = time.sleep,
-                 log_file: Optional[Path] = None):
+                 log_file: Optional[Path] = None,
+                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+                 reuse_days: int = REUSE_DAYS):
         self.settings = settings
+        self.now, self.reuse_days = now, reuse_days
         self.log_file = Path(log_file) if log_file else None
-        self.providers = PROVIDERS if providers is None else providers
+        self.providers = providers if providers is not None else {
+            "ddgs": make_ddgs_provider(settings.research.ddgs_engines,
+                                       settings.research.search_pause_seconds, sleep)}
         self.sleep = sleep
         self._last_call: dict[str, float] = {}
 
@@ -150,8 +186,25 @@ class Searcher:
                 f.write(outcome.model_dump_json() + "\n")
         return outcome
 
+    def _recent(self, query: str, country: Optional[str]) -> Optional[SearchOutcome]:
+        """The latest successful saved search for the same question and country."""
+        if not self.log_file or self.reuse_days <= 0:
+            return None
+        cutoff = self.now() - timedelta(days=self.reuse_days)
+        best = None
+        for o in load_searches(self.log_file):
+            if o.query == query and o.country == country and o.results and not o.reused \
+                    and o.searched_at >= cutoff:
+                best = o
+        return best
+
     def search(self, query: str, country: Optional[str] = None,
                max_results: Optional[int] = None) -> SearchOutcome:
+        saved = self._recent(query, country)
+        if saved:
+            return saved.model_copy(update={
+                "reused": True,
+                "tried": [f"reused saved search from {saved.searched_at:%d %b %H:%M} UTC"]})
         return self._log(self._search(query, country, max_results))
 
     def _search(self, query: str, country: Optional[str] = None,
@@ -196,6 +249,9 @@ class Searcher:
                 if not url or url in seen:
                     continue
                 seen.add(url)
+                if is_ad(url):
+                    outcome.removed_ads += 1
+                    continue
                 if is_blocked(url, blocked):
                     outcome.removed_blocked += 1
                     continue

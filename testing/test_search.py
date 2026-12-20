@@ -142,3 +142,67 @@ def test_show_links_lists_search_links_and_read_status(tmp_path, capsys):
     assert "BIS IP camera [India]" in out
     assert "ok via crawl4ai" in out and "not read" in out
     assert "https://cpplus.in/b" in out
+
+
+def test_ddgs_tries_other_engines_when_empty(monkeypatch):
+    import ddgs
+    from pipeline.research.search import make_ddgs_provider
+    used = []
+
+    class FakeDDGS:
+        def __init__(self, timeout):
+            pass
+
+        def text(self, query, region, safesearch, max_results, backend):
+            used.append(backend)
+            if backend == "auto":
+                raise ddgs.exceptions.DDGSException("No results found.")
+            return [{"href": "https://bis.gov.in/a", "title": "BIS", "body": "…"}]
+
+    monkeypatch.setattr(ddgs, "DDGS", FakeDDGS)
+    waits = []
+    provider = make_ddgs_provider(["auto", "bing,brave", "mojeek"], pause=5, sleep=waits.append)
+    out = provider("IP camera price India", "in-en", 10)
+    assert out[0]["url"] == "https://bis.gov.in/a"
+    assert used == ["auto", "bing,brave"] and waits == [5]
+
+
+# ---- reuse and ads ---------------------------------------------------------
+
+def test_recent_search_is_reused_not_repeated(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    log = tmp_path / "searches.jsonl"
+    calls = []
+    def provider(q, r, n):
+        calls.append(q)
+        return rows("https://bis.gov.in/a")
+    now = [datetime(2026, 12, 20, 6, 0, tzinfo=timezone.utc)]
+    s = Searcher(load_defaults(), providers={"ddgs": provider}, sleep=lambda x: None,
+                 log_file=log, now=lambda: now[0])
+    s.search("what is a IP camera", country="India")
+    again = s.search("what is a IP camera", country="India")
+    assert again.reused and again.results[0].url == "https://bis.gov.in/a" and len(calls) == 1
+    assert len(load_searches(log)) == 1                          # reused searches are not logged again
+    s.search("what is a IP camera", country="USA")               # different country: searched
+    assert len(calls) == 2
+    now[0] += timedelta(days=8)                                  # too old: searched again
+    s.search("what is a IP camera", country="India")
+    assert len(calls) == 3
+
+
+def test_failed_search_is_not_reused(tmp_path):
+    answers = [[], [], rows("https://bis.gov.in/a")]
+    s = Searcher(load_defaults(), providers={"ddgs": lambda q, r, n: answers.pop(0)},
+                 sleep=lambda x: None, log_file=tmp_path / "s.jsonl")
+    assert s.search("x").results == []
+    assert s.search("x").results[0].url == "https://bis.gov.in/a"
+
+
+def test_ad_links_are_removed():
+    from pipeline.research.search import is_ad
+    assert is_ad("https://www.bing.com/aclick?ld=abc&u=xyz")
+    assert is_ad("https://ad.doubleclick.net/searchads/link")
+    assert not is_ad("https://www.bing.com/search?q=x")
+    s, _ = make({"ddgs": lambda q, r, n: rows("https://www.bing.com/aclick?ld=1", "https://bis.gov.in/a")})
+    out = s.search("x")
+    assert [r.url for r in out.results] == ["https://bis.gov.in/a"] and out.removed_ads == 1

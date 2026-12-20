@@ -35,6 +35,8 @@ currency:
   usd_alongside: true              # US$ shown alongside (US$ only for the USA)
   exchange_rate_date: step0_approval   # the date Step 0 is approved
 
+in_place_means: sold               # 0.4 default: market = products sold in the country (confirm at the gate)
+
 unit_of_count: One product unit (a multi-camera kit counts as one)
 cases: [low, expected, best]
 number_order: units_first          # units first, then value
@@ -53,6 +55,13 @@ qa:
     reports: 36
     company_data: 36
   retries_per_step: 2              # then it comes to you
+
+# Official sources: ranked first in search results and read first.
+# Any .gov / .gov.in / .nic.in / .go.jp domain also counts as official.
+trusted_sources:
+  India: [bis.gov.in, crsbis.in, meity.gov.in, tec.gov.in, stqc.gov.in, dot.gov.in, gem.gov.in, mha.gov.in, dgft.gov.in, commerce.gov.in]
+  United States: [fcc.gov, ftc.gov, census.gov, nist.gov, gsa.gov, ntia.gov, sam.gov]
+  Japan: [meti.go.jp, soumu.go.jp, tele.soumu.go.jp, jisc.go.jp]
 
 blocked_sources:                   # social media and forums, never used
   - reddit.com
@@ -76,7 +85,11 @@ research:
   stages: [plan, search, read, think, check, write, review]
   search_fallback: [ddgs, tavily, exa, linkup]
   search_results_per_query: 10
-  search_pause_seconds: 2                     # polite gap between searches
+  search_pause_seconds: 5                     # gap between searches (shorter gaps get throttled)
+  ddgs_engines:                               # tried in turn when ddgs comes back empty
+    - auto
+    - bing,brave
+    - mojeek,yahoo,startpage
   page_fallback: [crawl4ai, crawl4ai_browser, jina_reader, tavily_extract, exa_contents, pdf, wayback]
   judgement_checks: gemini_reviewer           # separate call from extraction
   deep_research: claude                       # done by you in the Claude app

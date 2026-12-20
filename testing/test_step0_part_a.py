@@ -61,6 +61,7 @@ def test_india_definition():
     assert india.currency == "INR" and india.usd_alongside
     assert india.base_period == "FY2025-26"
     assert india.forecast_years == [2027, 2028, 2029, 2030, 2031]
+    assert india.in_place_means == "sold"
     assert d.filled_by["0.6"] == FilledBy.DEFAULTS
     assert d.filled_by["0.7"] == FilledBy.COMPANY
     assert "0.2" in d.open_sub_steps()

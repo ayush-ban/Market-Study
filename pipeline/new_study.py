@@ -55,7 +55,8 @@ def build_definition(product: str, countries: list[str], currencies: dict[str, s
     settings: list[CountrySetting] = []
     for raw in countries:
         official = defaults.find_country(raw)
-        to_confirm = ["regional breakdown (top states/provinces)", "what 'in the place' means (sold, made or used)"]
+        to_confirm = ["regional breakdown (top states/provinces)",
+                      f"'in the place' means '{defaults.in_place_means}' (study default)"]
         if official:
             cd = defaults.countries[official]
             name, currency, fsm = official, cd.currency, cd.fiscal_start_month
@@ -77,6 +78,7 @@ def build_definition(product: str, countries: list[str], currencies: dict[str, s
             name=name,
             currency=currency,
             usd_alongside=defaults.currency.usd_alongside and currency != "USD",
+            in_place_means=defaults.in_place_means,
             fiscal_start_month=fsm,
             base_year=base_year,
             base_period=label,

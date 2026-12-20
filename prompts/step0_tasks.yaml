@@ -1,0 +1,102 @@
+# Step 0 research tasks (framework v2.1).
+# For each sub-step: the searches to run (once per country) and the task for Gemini.
+# {product}, {country} and {countries} are filled in by the pipeline.
+# Searches stay general so they work for any product; edit them here to
+# improve results for a study, no code changes needed.
+
+"0.1":
+  title: The product
+  searches:
+    - "what is a {product}"
+    - "{product} vs alternatives differences"
+  task: >-
+    Write a one-line plain description of a {product}. Then list what counts as a
+    {product} in this study (product forms included) and what does not count:
+    related products a buyer might confuse with a {product} or buy alongside it
+    (e.g. an older technology doing the same job). Ignore notes about other
+    meanings of the same words, such as "not to be confused with" lines at the
+    top of a page. Each as a short item.
+
+"0.2":
+  title: Product types
+  searches:
+    - "{product} types {country}"
+    - "{product} types and sub-types explained"
+  task: >-
+    List the main types of {product} sold in {countries} (the main product
+    forms), each with its sub-types (splits by e.g. connectivity, number of
+    channels, resolution class or AI features) and every segment that buys it
+    (federal, commercial, consumer; a type can belong to several). Aim to cover
+    all common types the pages mention.
+
+"0.3":
+  title: Tiers
+  searches:
+    - "{product} price list {country}"
+    - "{product} price {country}"
+    - "budget vs premium {product} {country}"
+  task: >-
+    Define entry, mid and premium tiers for {product} in {countries}: for each,
+    a shelf-price band (low and high, local currency, excluding tax) and the key
+    specs that typically separate it. Only use price bands the pages support.
+
+"0.4":
+  title: The place
+  searches:
+    - "{product} demand by state {country}"
+    - "{product} market {country} regional analysis"
+  task: >-
+    For each of {countries}: list the top states or provinces (up to 8) by
+    demand for {product}, as the pages show them. Mark each as kind "state"
+    (state or province), "zone" (e.g. North, South) or "city". Prefer states;
+    give zones only if the pages give nothing finer.
+
+"0.5":
+  title: Market segments
+  searches:
+    - "{product} market {country} by end user"
+    - "{product} demand government commercial residential {country}"
+  task: >-
+    For each segment (federal incl. state and local government; commercial incl.
+    fleet; consumer), say in one plain line what it includes for {product} in
+    {countries}: the typical buyers and what they use it for. No market figures.
+
+"0.8":
+  title: Buyer filters
+  searches:
+    - "who buys {product} {country}"
+    - "{product} procurement tender {country}"
+  task: >-
+    List the buyer types and sizes that are in scope for this study (who buys
+    {product} in volume) and those out of scope, as the pages support. Short items.
+
+"0.9":
+  title: Fixed names and units
+  searches:
+    - "{product} brands {country}"
+    - "{product} other names terminology"
+  task: >-
+    Fix one standard spelling for the product name and for each main brand of
+    {product} in {countries}. For each: kind ("product" or "brand"), the
+    standard spelling (the brand name as customers know it, e.g. "Matrix", not
+    the full company name), and the variants seen on the pages (e.g. "Matrix
+    Comsec", full legal names, other spellings). List each brand only once.
+
+"0.10":
+  title: Out of scope
+  searches:
+    - "{product} accessories related products services"
+  task: >-
+    List what this study will not cover: related products and services a reader
+    might expect but that are outside the product definition (e.g. accessories,
+    software, installation or subscription services). Short items.
+
+"0.11":
+  title: Market levels
+  searches:
+    - "{product} market {country} segmentation by technology"
+  task: >-
+    Describe two market levels for this study, one line each: Level 0, the whole
+    category the {product} belongs to (including related or older technologies);
+    and Level 1, the TAM (all {product} as defined in this study). Levels 2 and 3
+    (our product types and SKUs) are set by the company, not researched.
