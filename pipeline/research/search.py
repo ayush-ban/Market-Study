@@ -7,6 +7,10 @@ The Search stage: turn a question into a list of links.
         print(r.rank, r.url, r.title)
     outcome.tried      # what was tried, for "not found" records (rule 5)
 
+With log_file set (e.g. studies/<study>/cache/searches.jsonl), every search is
+saved as one line: the question, country, region, tools tried, and every link
+returned with its rank, title, snippet and which tool found it.
+
 Search tools are tried in the order set in study_defaults.yaml
 (research.search_fallback). Only ddgs is set up so far; Tavily, Exa and
 Linkup are added when their keys are set up, and are skipped until then.
@@ -19,6 +23,7 @@ from __future__ import annotations
 
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable, Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -32,6 +37,7 @@ from pipeline.config import StudyDefaults, load_defaults
 Provider = Callable[[str, str, int], list[dict]]
 
 RETRY_WAITS = [10, 30]                  # seconds, when a search tool limits us
+EMPTY_RETRY_WAIT = 5                    # seconds, before asking again after an empty answer
 TRACKING_PARAMS = {"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
                    "gclid", "fbclid", "ref", "ref_", "srsltid"}
 
@@ -56,7 +62,9 @@ class SearchResult(BaseModel):
 
 class SearchOutcome(BaseModel):
     query: str
+    country: Optional[str] = None
     region: str
+    searched_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     results: list[SearchResult] = []
     provider_used: Optional[str] = None
     tried: list[str] = []
@@ -108,8 +116,10 @@ PROVIDERS: dict[str, Provider] = {"ddgs": ddgs_provider}
 class Searcher:
     def __init__(self, settings: StudyDefaults,
                  providers: Optional[dict[str, Provider]] = None,
-                 sleep: Callable[[float], None] = time.sleep):
+                 sleep: Callable[[float], None] = time.sleep,
+                 log_file: Optional[Path] = None):
         self.settings = settings
+        self.log_file = Path(log_file) if log_file else None
         self.providers = PROVIDERS if providers is None else providers
         self.sleep = sleep
         self._last_call: dict[str, float] = {}
@@ -133,12 +143,23 @@ class Searcher:
                 self.sleep(wait)
         self._last_call[name] = time.monotonic()
 
+    def _log(self, outcome: SearchOutcome) -> SearchOutcome:
+        if self.log_file:
+            self.log_file.parent.mkdir(parents=True, exist_ok=True)
+            with self.log_file.open("a", encoding="utf-8") as f:
+                f.write(outcome.model_dump_json() + "\n")
+        return outcome
+
     def search(self, query: str, country: Optional[str] = None,
                max_results: Optional[int] = None) -> SearchOutcome:
+        return self._log(self._search(query, country, max_results))
+
+    def _search(self, query: str, country: Optional[str] = None,
+                max_results: Optional[int] = None) -> SearchOutcome:
         region = self.region_for(country)
         n = max_results or self.settings.research.search_results_per_query
         blocked = self.settings.blocked_sources
-        outcome = SearchOutcome(query=query, region=region)
+        outcome = SearchOutcome(query=query, country=country, region=region)
 
         for name in self.settings.research.search_fallback:
             provider = self.providers.get(name)
@@ -147,16 +168,25 @@ class Searcher:
                 continue
 
             rows = None
-            for attempt in range(len(RETRY_WAITS) + 1):
+            empty_retry_used = False
+            attempt = 0
+            while attempt <= len(RETRY_WAITS):
                 self._polite_pause(name)
                 try:
                     rows = provider(query, region, n)
-                    break
                 except SearchBlocked as e:
                     if attempt < len(RETRY_WAITS):
                         self.sleep(RETRY_WAITS[attempt])
+                        attempt += 1
                         continue
                     outcome.tried.append(f"{name}: blocked ({e})")
+                    break
+                if not rows and not empty_retry_used:
+                    # free search tools sometimes return nothing for a moment; ask once more
+                    empty_retry_used = True
+                    self.sleep(EMPTY_RETRY_WAIT)
+                    continue
+                break
             if rows is None:
                 continue
 
@@ -180,3 +210,11 @@ class Searcher:
             outcome.tried.append(f"{name}: no usable results")
 
         return outcome
+
+
+def load_searches(log_file: Path) -> list[SearchOutcome]:
+    """Read back every saved search, oldest first."""
+    if not Path(log_file).exists():
+        return []
+    return [SearchOutcome.model_validate_json(line)
+            for line in Path(log_file).read_text(encoding="utf-8").splitlines() if line.strip()]

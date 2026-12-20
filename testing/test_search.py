@@ -2,7 +2,7 @@
 
 from pipeline.config import load_defaults
 from pipeline.research.search import (
-    Searcher, SearchBlocked, clean_url, is_blocked,
+    Searcher, SearchBlocked, clean_url, is_blocked, load_searches,
 )
 
 
@@ -79,6 +79,14 @@ def test_retry_succeeds():
     assert len(s.search("x").results) == 1
 
 
+def test_empty_answer_is_asked_once_more():
+    answers = [[], rows("https://bis.gov.in/a")]
+    s, waits = make({"ddgs": lambda q, r, n: answers.pop(0)})
+    out = s.search("x")
+    assert out.provider_used == "ddgs" and len(out.results) == 1
+    assert 5 in waits
+
+
 def test_falls_back_to_next_tool_when_nothing_usable():
     s, _ = make({
         "ddgs": lambda q, r, n: rows("https://reddit.com/only-forum"),
@@ -95,3 +103,42 @@ def test_nothing_found_lists_everything_tried():
     assert out.results == [] and out.provider_used is None
     assert out.tried == ["ddgs: no usable results", "tavily: not set up yet",
                          "exa: not set up yet", "linkup: not set up yet"]
+
+
+def test_searches_are_saved_to_a_file(tmp_path):
+    log = tmp_path / "cache" / "searches.jsonl"
+    s = Searcher(load_defaults(), providers={"ddgs": lambda q, r, n: rows("https://bis.gov.in/a", "https://cpplus.in/b")},
+                 sleep=lambda x: None, log_file=log)
+    s.search("BIS IP camera", country="India")
+    s.search("nothing here", country="India")
+    saved = load_searches(log)
+    assert [o.query for o in saved] == ["BIS IP camera", "nothing here"]
+    assert [r.url for r in saved[0].results] == ["https://bis.gov.in/a", "https://cpplus.in/b"]
+    assert saved[0].country == "India" and saved[0].provider_used == "ddgs"
+
+
+def test_no_file_without_log_file(tmp_path):
+    s, _ = make({"ddgs": lambda q, r, n: rows("https://a.com")})
+    s.search("x")
+    assert not any(tmp_path.iterdir())
+
+
+def test_show_links_lists_search_links_and_read_status(tmp_path, capsys):
+    from datetime import datetime, timezone
+    from pipeline.research.read import PageRecord
+    from pipeline.show_links import main
+
+    cache = tmp_path / "demo" / "cache"
+    s = Searcher(load_defaults(), providers={"ddgs": lambda q, r, n: rows("https://bis.gov.in/a", "https://cpplus.in/b")},
+                 sleep=lambda x: None, log_file=cache / "searches.jsonl")
+    s.search("BIS IP camera", country="India")
+    (cache / "pages").mkdir(parents=True)
+    rec = PageRecord(url="https://bis.gov.in/a", status="ok", method="crawl4ai",
+                     fetched_at=datetime.now(timezone.utc))
+    (cache / "pages" / "pages.jsonl").write_text(rec.model_dump_json() + "\n", encoding="utf-8")
+
+    assert main(["demo"], studies_dir=tmp_path) == 0
+    out = capsys.readouterr().out
+    assert "BIS IP camera [India]" in out
+    assert "ok via crawl4ai" in out and "not read" in out
+    assert "https://cpplus.in/b" in out

@@ -6,3 +6,6 @@ google-genai==3.12.0
 python-dotenv==1.2.4
 tzdata==2026.6
 ddgs==9.16.1
+crawl4ai==0.9.6
+httpx==0.29.0
+pymupdf==2.3
